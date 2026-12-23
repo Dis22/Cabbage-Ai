@@ -20,9 +20,15 @@
 
 ## Preview
 
-![CabbageAI Upload Interface](docs/screenshots/home-upload.png)
+| Upload Interface | Overall Field Summary |
+| :---: | :---: |
+| ![CabbageAI Upload Interface](docs/screenshots/home-upload.png) | ![Overall Field Summary](docs/screenshots/field-summary.jpg) |
 
-> Upload multiple drone images at once, configure the harvest readiness threshold (`1–100%`), and inspect both field-level summaries and per-image bounding boxes.
+| YOLOv8n Detection Output | Admin Dashboard |
+| :---: | :---: |
+| ![YOLOv8n Detection Output](docs/screenshots/detection-result.jpg) | ![Admin Dashboard](docs/screenshots/admin-dashboard.png) |
+
+> Upload multiple drone images at once, configure the harvest readiness threshold (`1–100%`), and inspect field-level summaries, bounding-box detections, and live admin analytics.
 
 ---
 
