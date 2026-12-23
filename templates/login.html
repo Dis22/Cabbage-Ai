@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>เข้าสู่ระบบ / Login</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/js/all.min.js"></script>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f0f9f0; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; position: relative; padding: 1rem; box-sizing: border-box; }
+        .login-card { background: white; padding: 2rem; border-radius: 16px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); width: 100%; max-width: 400px; }
+        .login-header { text-align: center; margin-bottom: 2rem; color: #065f46; }
+        .form-group { margin-bottom: 1.5rem; }
+        .form-group label { display: block; margin-bottom: 0.5rem; color: #374151; font-weight: 500; }
+        .form-control { width: 100%; padding: 0.75rem; border: 1px solid #d1d5db; border-radius: 8px; font-size: 1rem; box-sizing: border-box; }
+        .btn-login { width: 100%; background: #10b981; color: white; padding: 0.75rem; border: none; border-radius: 8px; font-size: 1rem; font-weight: 600; cursor: pointer; transition: background 0.3s; }
+        .btn-login:hover { background: #059669; }
+        .error-msg { color: #dc2626; background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; padding: 0.65rem; text-align: center; margin-bottom: 1rem; font-size: 0.9rem; }
+        a:hover { text-decoration: underline; }
+
+        body[data-lang="th"] .en { display: none !important; }
+        body[data-lang="en"] .th { display: none !important; }
+
+        .lang-switch { position: absolute; top: 20px; right: 20px; background: white; border: 1px solid #d1d5db; padding: 8px 16px; border-radius: 20px; cursor: pointer; font-weight: 600; color: #374151; box-shadow: 0 2px 10px rgba(0,0,0,0.05); transition: 0.2s; display: flex; align-items: center; gap: 8px; }
+        .lang-switch:hover { background: #f0fdf4; border-color: #10b981; color: #10b981; }
+    </style>
+</head>
+<body data-lang="th">
+
+    <button type="button" class="lang-switch" onclick="toggleLang()">
+        <i class="fas fa-globe"></i>
+        <span class="th">EN</span><span class="en">ไทย</span>
+    </button>
+
+    <div class="login-card">
+        <div class="login-header">
+            <i class="fas fa-seedling" style="font-size: 3rem; color: #10b981; margin-bottom: 1rem;"></i>
+            <h2>
+                <span class="th">เข้าสู่ระบบ</span><span class="en">Login</span>
+            </h2>
+        </div>
+
+        {% if error %}
+        <div class="error-msg">
+            <i class="fas fa-exclamation-circle"></i> {{ error }}
+        </div>
+        {% endif %}
+
+        <form method="POST" action="{{ url_for('login') }}">
+            <div class="form-group">
+                <label>
+                    <span class="th">อีเมล</span><span class="en">Email Address</span>
+                </label>
+                <input type="email" name="email" class="form-control" autocomplete="email" required>
+            </div>
+            <div class="form-group">
+                <label>
+                    <span class="th">รหัสผ่าน</span><span class="en">Password</span>
+                </label>
+                <input type="password" name="password" class="form-control" autocomplete="current-password" required>
+            </div>
+            <button type="submit" class="btn-login">
+                <span class="th">เข้าสู่ระบบ</span><span class="en">Sign In</span>
+            </button>
+        </form>
+
+        <div style="text-align: center; margin-top: 1.5rem; border-top: 1px solid #eee; padding-top: 1rem;">
+            <p style="font-size: 0.9rem; color: #6b7280; margin-bottom: 0.5rem;">
+                <span class="th">ยังไม่มีบัญชี?</span><span class="en">Don't have an account?</span>
+            </p>
+            <a href="{{ url_for('register') }}" style="color: #10b981; text-decoration: none; font-weight: 600;">
+                <span class="th">สมัครสมาชิกใหม่</span><span class="en">Create an account</span>
+            </a>
+            <br><br>
+            <a href="{{ url_for('index') }}" style="color: #6b7280; text-decoration: none; font-size: 0.9rem;">
+                <i class="fas fa-arrow-left"></i> <span class="th">กลับหน้าหลัก</span><span class="en">Back to Home</span>
+            </a>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const savedLang = localStorage.getItem('cabbageLang') === 'en' ? 'en' : 'th';
+            document.body.setAttribute('data-lang', savedLang);
+            updatePageTitle(savedLang);
+        });
+
+        function toggleLang() {
+            const body = document.body;
+            const newLang = body.getAttribute('data-lang') === 'th' ? 'en' : 'th';
+            body.setAttribute('data-lang', newLang);
+            localStorage.setItem('cabbageLang', newLang);
+            updatePageTitle(newLang);
+        }
+
+        function updatePageTitle(lang) {
+            document.title = lang === 'th' ? 'เข้าสู่ระบบ - CabbageAI' : 'Login - CabbageAI';
+        }
+    </script>
+</body>
+</html>

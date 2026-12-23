@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard - CabbageAI</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/js/all.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f3f4f6; color: #1f2937; position: relative; }
+
+        /* Layout */
+        .admin-container { display: flex; min-height: 100vh; }
+        .sidebar { width: 250px; background: #065f46; color: white; padding: 1.5rem; flex-shrink: 0; }
+        .sidebar h2 { margin-bottom: 2rem; display: flex; align-items: center; gap: 0.5rem; font-size: 1.25rem; }
+        .menu-item { display: block; padding: 0.9rem 1rem; color: #d1fae5; text-decoration: none; border-radius: 8px; margin-bottom: 0.5rem; cursor: pointer; }
+        .menu-item:hover, .menu-item.active { background: rgba(255,255,255,0.12); color: white; }
+        .main-content { flex: 1; padding: 2rem; overflow-y: auto; position: relative; }
+
+        /* Alerts */
+        .flash-msg { padding: 0.85rem 1rem; border-radius: 8px; margin-bottom: 1rem; font-weight: 500; }
+        .flash-success { background: #d1fae5; color: #065f46; border: 1px solid #6ee7b7; }
+        .flash-error { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+
+        /* Cards */
+        .card { background: white; padding: 1.5rem; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); margin-bottom: 1.5rem; }
+        .card h3 { color: #065f46; margin-bottom: 1rem; border-bottom: 2px solid #ecfdf5; padding-bottom: 0.5rem; }
+
+        /* Stats Grid */
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1.5rem; margin-bottom: 2rem; }
+        .stat-card { background: white; padding: 1.5rem; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); text-align: center; }
+        .stat-num { font-size: 2.5rem; font-weight: bold; color: #10b981; }
+        .stat-label { color: #6b7280; font-size: 0.9rem; margin-top: 0.5rem; }
+
+        /* Table */
+        table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
+        th, td { text-align: left; padding: 1rem; border-bottom: 1px solid #e5e7eb; }
+        th { background: #f9fafb; color: #374151; }
+
+        /* Form Elements */
+        .form-group { margin-bottom: 1rem; }
+        .form-group label { display: block; margin-bottom: 0.5rem; font-weight: 500; }
+        .form-hint { display: block; margin-top: 0.35rem; font-size: 0.82rem; color: #6b7280; }
+        .form-control { width: 100%; padding: 0.6rem 0.75rem; border: 1px solid #d1d5db; border-radius: 6px; font-size: 0.95rem; }
+        .btn { padding: 0.6rem 1.1rem; border-radius: 6px; border: none; cursor: pointer; color: white; font-weight: 500; }
+        .btn-green { background: #10b981; }
+        .btn-green:hover { background: #059669; }
+        .btn-red { background: #ef4444; }
+        .btn-red:hover { background: #dc2626; }
+
+        /* Tabs Logic */
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+
+        /* Language toggle CSS */
+        body[data-lang="th"] .en { display: none !important; }
+        body[data-lang="en"] .th { display: none !important; }
+
+        .lang-switch { position: absolute; top: 20px; right: 20px; background: white; border: 1px solid #d1d5db; padding: 8px 16px; border-radius: 20px; cursor: pointer; font-weight: 600; color: #374151; box-shadow: 0 2px 10px rgba(0,0,0,0.05); transition: 0.2s; display: flex; align-items: center; gap: 8px; z-index: 100; }
+        .lang-switch:hover { background: #f0fdf4; border-color: #10b981; color: #10b981; }
+
+        @media (max-width: 768px) {
+            .admin-container { flex-direction: column; }
+            .sidebar { width: 100%; }
+        }
+    </style>
+</head>
+<body data-lang="th">
+    <div class="admin-container">
+        <div class="sidebar">
+            <h2><i class="fas fa-user-shield"></i> Admin Panel</h2>
+            <a href="{{ url_for('index') }}" class="menu-item" style="margin-bottom: 1rem; background: rgba(255,255,255,0.08);">
+                <i class="fas fa-home"></i> <span class="th">กลับหน้าหลัก</span><span class="en">Back to Home</span>
+            </a>
+            <div class="menu-item active" data-tab="dashboard" onclick="switchTab(event, 'dashboard')">
+                <i class="fas fa-chart-line"></i> <span class="th">ภาพรวมสถิติ</span><span class="en">Dashboard</span>
+            </div>
+            <div class="menu-item" data-tab="users" onclick="switchTab(event, 'users')">
+                <i class="fas fa-users"></i> <span class="th">จัดการผู้ใช้</span><span class="en">Manage Users</span>
+            </div>
+            <div class="menu-item" data-tab="settings" onclick="switchTab(event, 'settings')">
+                <i class="fas fa-cog"></i> <span class="th">ตั้งค่าระบบ</span><span class="en">System Settings</span>
+            </div>
+            <div class="menu-item" data-tab="content" onclick="switchTab(event, 'content')">
+                <i class="fas fa-file-alt"></i> <span class="th">จัดการเนื้อหา</span><span class="en">Content</span>
+            </div>
+            <a href="{{ url_for('logout') }}" class="menu-item" style="margin-top: 2rem; color: #fca5a5;">
+                <i class="fas fa-sign-out-alt"></i> <span class="th">ออกจากระบบ</span><span class="en">Logout</span>
+            </a>
+        </div>
+
+        <div class="main-content">
+            <button type="button" class="lang-switch" onclick="toggleLang()">
+                <i class="fas fa-globe"></i>
+                <span class="th">EN</span><span class="en">ไทย</span>
+            </button>
+
+            <div style="padding-right: 90px;">
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                    {% if messages %}
+                        {% for category, message in messages %}
+                            <div class="flash-msg {{ 'flash-success' if category == 'success' else 'flash-error' }}">
+                                {{ message }}
+                            </div>
+                        {% endfor %}
+                    {% endif %}
+                {% endwith %}
+            </div>
+
+            <div id="dashboard" class="tab-content active">
+                <h2 style="margin-bottom: 1.5rem;">
+                    <span class="th">ภาพรวมระบบ</span><span class="en">System Overview</span>
+                </h2>
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-num">{{ stats.today }}</div>
+                        <div class="stat-label"><span class="th">ภาพที่วิเคราะห์วันนี้</span><span class="en">Uploads Today</span></div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-num">{{ stats.month }}</div>
+                        <div class="stat-label"><span class="th">ภาพเดือนนี้</span><span class="en">Uploads This Month</span></div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-num">{{ stats.year }}</div>
+                        <div class="stat-label"><span class="th">ภาพปีนี้</span><span class="en">Uploads This Year</span></div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-num">{{ stats.avg_weeks }}</div>
+                        <div class="stat-label"><span class="th">อายุเฉลี่ย (สัปดาห์)</span><span class="en">Avg. Age (Weeks)</span></div>
+                    </div>
+                </div>
+                <div class="card">
+                    <h3><span class="th">รายงานสรุป</span><span class="en">Summary Report</span></h3>
+                    <p style="margin-bottom: 1rem; color: #6b7280;">
+                        <span class="th">คุณสามารถพิมพ์หน้านี้เพื่อใช้เป็นรายงานได้</span>
+                        <span class="en">You can print this page to use as a report.</span>
+                    </p>
+                    <button type="button" class="btn btn-green" onclick="window.print()">
+                        <i class="fas fa-print"></i> <span class="th">พิมพ์รายงาน</span><span class="en">Print Report</span>
+                    </button>
+                </div>
+            </div>
+
+            <div id="users" class="tab-content">
+                <h2 style="margin-bottom: 1.5rem;">
+                    <span class="th">จัดการผู้ใช้</span><span class="en">Manage Users</span>
+                </h2>
+
+                <div class="card">
+                    <h3><span class="th">เพิ่มผู้ดูแลระบบ/ผู้ใช้ใหม่</span><span class="en">Add Admin / New User</span></h3>
+                    <form action="{{ url_for('manage_user', action='add') }}" method="POST" style="display: flex; gap: 1rem; align-items: flex-end; flex-wrap: wrap;">
+                        <div style="flex: 1; min-width: 200px;">
+                            <label><span class="th">อีเมล</span><span class="en">Email</span></label>
+                            <input type="email" name="email" class="form-control" required>
+                        </div>
+                        <div style="flex: 1; min-width: 200px;">
+                            <label><span class="th">รหัสผ่าน (อย่างน้อย 8 ตัวอักษร)</span><span class="en">Password (min 8 chars)</span></label>
+                            <input type="password" name="password" class="form-control" minlength="8" autocomplete="new-password" required>
+                        </div>
+                        <div style="width: 150px;">
+                            <label><span class="th">สิทธิ์</span><span class="en">Role</span></label>
+                            <select name="role" class="form-control">
+                                <option value="user">User</option>
+                                <option value="admin">Admin</option>
+                            </select>
+                        </div>
+                        <button type="submit" class="btn btn-green"><span class="th">เพิ่ม</span><span class="en">Add User</span></button>
+                    </form>
+                </div>
+
+                <div class="card">
+                    <h3><span class="th">รายชื่อผู้ใช้ทั้งหมด</span><span class="en">All Users List</span></h3>
+                    <div style="overflow-x: auto;">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th><span class="th">อีเมล</span><span class="en">Email</span></th>
+                                    <th><span class="th">สิทธิ์</span><span class="en">Role</span></th>
+                                    <th><span class="th">จัดการ</span><span class="en">Action</span></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for user in users %}
+                                <tr>
+                                    <td>{{ user.id }}</td>
+                                    <td>{{ user.email }}</td>
+                                    <td>
+                                        <span style="background: #d1fae5; color: #065f46; padding: 2px 8px; border-radius: 10px; font-size: 0.8rem; text-transform: capitalize;">
+                                            {{ user.role }}
+                                        </span>
+                                    </td>
+                                    <td>
+                                        {% if (user.email | lower) != (protected_admin_email | lower) and user.id != current_user_id %}
+                                        <form action="{{ url_for('manage_user', action='delete') }}" method="POST" onsubmit="return confirmDelete();">
+                                            <input type="hidden" name="user_id" value="{{ user.id }}">
+                                            <button type="submit" class="btn btn-red" style="font-size: 0.8rem;">
+                                                <span class="th">ลบ</span><span class="en">Delete</span>
+                                            </button>
+                                        </form>
+                                        {% else %}
+                                        <span style="color: #9ca3af; font-size: 0.8rem;">
+                                            <span class="th">(ห้ามลบ)</span><span class="en">(Protected)</span>
+                                        </span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <form action="{{ url_for('save_settings') }}" method="POST">
+                <div id="settings" class="tab-content">
+                    <h2 style="margin-bottom: 1.5rem;">
+                        <span class="th">ตั้งค่าคุณภาพและไฟล์</span><span class="en">Quality & File Settings</span>
+                    </h2>
+                    <div class="card">
+                        <h3><span class="th">การอัปโหลด (มีผลบังคับทั้งหน้าเว็บและหลังบ้าน)</span><span class="en">Upload Limits (Enforced Client & Server)</span></h3>
+                        <div class="form-group">
+                            <label><span class="th">ขนาดไฟล์สูงสุดต่อไฟล์ (MB)</span><span class="en">Max File Size per File (MB)</span></label>
+                            <input type="number" name="max_file_size" class="form-control" min="1" max="50" step="1" value="{{ settings.max_file_size or '10' }}" required>
+                            <span class="form-hint">
+                                <span class="th">กำหนดได้ตั้งแต่ 1 ถึง 50 MB</span>
+                                <span class="en">Allowed range: 1 to 50 MB</span>
+                            </span>
+                        </div>
+                        <div class="form-group">
+                            <label><span class="th">ประเภทไฟล์ที่รองรับ (คั่นด้วยคอมมา)</span><span class="en">Allowed File Types (Comma Separated)</span></label>
+                            <input type="text" name="allowed_file_types" class="form-control" value="{{ settings.allowed_file_types or 'jpg, jpeg, png' }}" required>
+                            <span class="form-hint">
+                                <span class="th">นามสกุลที่ระบบรองรับ: jpg, jpeg, png, webp, bmp, tif, tiff, gif</span>
+                                <span class="en">Supported extensions: jpg, jpeg, png, webp, bmp, tif, tiff, gif</span>
+                            </span>
+                        </div>
+                        <button type="submit" class="btn btn-green" style="font-size: 1rem; padding: 0.85rem 1.75rem; margin-top: 0.5rem;">
+                            <i class="fas fa-save"></i>
+                            <span class="th">บันทึกการตั้งค่า</span><span class="en">Save Settings</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div id="content" class="tab-content">
+                    <h2 style="margin-bottom: 1.5rem;">
+                        <span class="th">จัดการเนื้อหาประกาศ/คู่มือ</span><span class="en">Announcement & Manual Management</span>
+                    </h2>
+                    <div class="card">
+                        <h3><span class="th">ประกาศหน้าเว็บ</span><span class="en">Website Announcement</span></h3>
+                        <div class="form-group">
+                            <label><span class="th">ภาษาไทย</span><span class="en">Thai</span></label>
+                            <textarea name="announcement_text" class="form-control" rows="4">{{ content.announcement }}</textarea>
+                        </div>
+                        <div class="form-group">
+                            <label><span class="th">ภาษาอังกฤษ</span><span class="en">English</span></label>
+                            <textarea name="announcement_en_text" class="form-control" rows="4">{{ content.announcement_en }}</textarea>
+                        </div>
+                    </div>
+                    <div class="card">
+                        <h3><span class="th">คู่มือการใช้งาน / เงื่อนไข</span><span class="en">User Manual / Terms</span></h3>
+                        <div class="form-group">
+                            <label><span class="th">ภาษาไทย</span><span class="en">Thai</span></label>
+                            <textarea name="manual_text" class="form-control" rows="5">{{ content.manual }}</textarea>
+                        </div>
+                        <div class="form-group">
+                            <label><span class="th">ภาษาอังกฤษ</span><span class="en">English</span></label>
+                            <textarea name="manual_en_text" class="form-control" rows="5">{{ content.manual_en }}</textarea>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-green" style="font-size: 1rem; padding: 0.85rem 1.75rem; margin-top: 0.5rem;">
+                        <i class="fas fa-save"></i>
+                        <span class="th">บันทึกการตั้งค่าทั้งหมด</span><span class="en">Save All Settings</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        function activateTab(tabId) {
+            const validTabs = ['dashboard', 'users', 'settings', 'content'];
+            const target = validTabs.includes(tabId) ? tabId : 'dashboard';
+
+            document.querySelectorAll('.tab-content').forEach((tab) => tab.classList.remove('active'));
+            document.querySelectorAll('.menu-item[data-tab]').forEach((item) => item.classList.remove('active'));
+
+            document.getElementById(target).classList.add('active');
+            const activeItem = document.querySelector(`.menu-item[data-tab="${target}"]`);
+            if (activeItem) activeItem.classList.add('active');
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const savedLang = localStorage.getItem('cabbageLang') || 'th';
+            document.body.setAttribute('data-lang', savedLang === 'en' ? 'en' : 'th');
+
+            const params = new URLSearchParams(window.location.search);
+            const initialTab = params.get('tab');
+            if (initialTab) activateTab(initialTab);
+        });
+
+        function toggleLang() {
+            const body = document.body;
+            const newLang = body.getAttribute('data-lang') === 'th' ? 'en' : 'th';
+            body.setAttribute('data-lang', newLang);
+            localStorage.setItem('cabbageLang', newLang);
+        }
+
+        function confirmDelete() {
+            const isTh = document.body.getAttribute('data-lang') === 'th';
+            return confirm(isTh ? 'คุณต้องการลบผู้ใช้นี้พร้อมประวัติรูปทั้งหมดใช่หรือไม่?' : 'Delete this user and all their uploaded images?');
+        }
+
+        function switchTab(ev, tabId) {
+            activateTab(tabId);
+            const url = new URL(window.location.href);
+            url.searchParams.set('tab', tabId);
+            window.history.replaceState({}, '', url);
+        }
+    </script>
+</body>
+</html>

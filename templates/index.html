@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CabbageAI - ระบบประเมินกะหล่ำปลี / Cabbage Assessment System</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Prompt', sans-serif; }
+        .hero-pattern { background-color: #f0fdf4; background-image: radial-gradient(#15803d 0.5px, transparent 0.5px); background-size: 20px 20px; }
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background-color: #cbd5e1; border-radius: 4px; }
+
+        /* Language toggle CSS */
+        body[data-lang="th"] .en { display: none !important; }
+        body[data-lang="en"] .th { display: none !important; }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800 flex flex-col min-h-screen" data-lang="th">
+
+    <nav class="bg-white/90 backdrop-blur-md shadow-sm sticky top-0 z-40 border-b border-gray-100">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16 items-center">
+                <a href="{{ url_for('index') }}" class="flex items-center gap-2 group">
+                    <div class="w-10 h-10 bg-green-100 rounded-lg flex items-center justify-center group-hover:bg-green-600 transition"><i class="fas fa-leaf text-green-600 text-xl group-hover:text-white transition"></i></div>
+                    <span class="font-bold text-xl text-gray-800">Cabbage<span class="text-green-600">AI</span></span>
+                </a>
+                <div class="flex items-center gap-4">
+                    <div class="relative ml-2 mr-4">
+                        <button type="button" onclick="toggleLangMenu()" class="flex items-center gap-2 hover:bg-gray-100 px-3 py-1.5 rounded-full transition border border-gray-200 bg-white shadow-sm">
+                            <span id="currentFlag" class="text-sm font-bold text-gray-700">TH</span>
+                            <i class="fas fa-chevron-down text-xs text-gray-500"></i>
+                        </button>
+
+                        <div id="langDropdown" class="hidden absolute right-0 mt-2 w-48 bg-white rounded-xl shadow-xl border border-gray-100 overflow-hidden z-50">
+                            <div class="px-4 py-2 bg-gray-50 border-b border-gray-100">
+                                <p class="text-xs text-gray-500 font-medium">
+                                    <span class="th">ภาษาที่ใช้ในเว็บ</span><span class="en">Site Language</span>
+                                </p>
+                            </div>
+                            <button type="button" onclick="setLanguage('en')" class="w-full text-left px-4 py-3 hover:bg-blue-50 flex items-center gap-3 transition">
+                                <span class="text-sm font-bold text-gray-700">EN</span>
+                                <span class="text-sm font-medium text-gray-700">English (en)</span>
+                            </button>
+                            <div class="border-t border-gray-100"></div>
+                            <button type="button" onclick="setLanguage('th')" class="w-full text-left px-4 py-3 hover:bg-green-50 flex items-center gap-3 transition">
+                                <span class="text-sm font-bold text-gray-700">TH</span>
+                                <span class="text-sm font-medium text-gray-700">Thai (th)</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    {% if user_email %}
+                        <div class="relative">
+                            <button type="button" onclick="toggleProfileMenu()" class="flex items-center gap-2 hover:bg-gray-100 px-3 py-2 rounded-full transition border border-gray-200">
+                                <div class="w-7 h-7 bg-green-600 text-white rounded-full flex items-center justify-center text-sm font-bold">{{ user_email[0]|upper }}</div>
+                                <span class="hidden sm:block text-sm font-medium">{{ user_email }}</span>
+                                <i class="fas fa-chevron-down text-xs text-gray-400"></i>
+                            </button>
+                            <div id="profileDropdown" class="hidden absolute right-0 mt-2 w-56 bg-white rounded-xl shadow-xl border border-gray-100 overflow-hidden z-50">
+                                <div class="px-4 py-3 bg-gray-50 border-b border-gray-100">
+                                    <p class="text-xs text-gray-500"><span class="th">บัญชีผู้ใช้</span><span class="en">Account</span></p>
+                                    <p class="text-sm font-bold truncate">{{ user_email }}</p>
+                                </div>
+                                {% if session.get('role') == 'admin' %}
+                                <a href="{{ url_for('admin_dashboard') }}" class="block px-4 py-3 text-sm text-gray-700 hover:bg-blue-50 flex gap-2 items-center">
+                                    <i class="fas fa-cog"></i> <span class="th">ผู้ดูแลระบบ</span><span class="en">Admin Panel</span>
+                                </a>
+                                {% endif %}
+                                <div class="border-t border-gray-100 my-1"></div>
+                                <a href="{{ url_for('logout') }}" class="block px-4 py-3 text-sm text-red-600 hover:bg-red-50 flex gap-2 items-center">
+                                    <i class="fas fa-sign-out-alt"></i> <span class="th">ออกจากระบบ</span><span class="en">Logout</span>
+                                </a>
+                            </div>
+                        </div>
+                    {% else %}
+                        <a href="{{ url_for('login') }}" class="bg-green-600 text-white px-5 py-2 rounded-full text-sm hover:bg-green-700 shadow-sm transition font-medium">
+                            <i class="fas fa-sign-in-alt mr-1"></i> <span class="th">เข้าสู่ระบบ</span><span class="en">Login</span>
+                        </a>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <div class="relative hero-pattern flex-grow">
+        <div class="absolute top-0 left-0 w-full h-full bg-gradient-to-b from-transparent to-white pointer-events-none"></div>
+        <div class="relative max-w-6xl mx-auto px-4 py-12 text-center">
+
+            <div class="mb-10">
+                <span class="bg-green-100 text-green-700 text-xs font-bold px-3 py-1 rounded-full border border-green-200 uppercase mb-4 inline-block">AI Field Analysis</span>
+                <h1 class="text-3xl md:text-5xl font-extrabold text-gray-900 mb-4">
+                    <span class="th">ประเมินภาพรวม <span class="text-green-600">ระดับแปลงปลูก</span></span>
+                    <span class="en">Field-Level <span class="text-green-600">Harvest Assessment</span></span>
+                </h1>
+                <p class="text-gray-600 max-w-2xl mx-auto">
+                    <span class="th">อัปโหลดภาพถ่ายโดรนทั้งหมดในแปลงของคุณ ระบบจะวิเคราะห์หาปริมาณกะหล่ำปลีที่พร้อมเก็บเกี่ยวทั้งหมด</span>
+                    <span class="en">Upload all your drone images. The AI will analyze and estimate the total ready-to-harvest cabbages in your field.</span>
+                </p>
+            </div>
+
+            <div class="bg-white p-2 rounded-3xl shadow-xl max-w-3xl mx-auto z-10 relative">
+                <div class="border-2 border-dashed border-gray-200 rounded-2xl p-8 hover:border-green-400 hover:bg-green-50/30 transition cursor-pointer group" id="dropZone">
+                    <input type="file" id="fileInput" class="hidden" accept="{{ upload_settings.accept_attr }}" multiple>
+
+                    <div id="uploadText" class="transition">
+                        <div class="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4 group-hover:scale-110 transition shadow-inner"><i class="fas fa-images text-2xl text-green-600"></i></div>
+                        <h3 class="text-xl font-bold text-gray-800 mb-2">
+                            <span class="th">อัปโหลดภาพถ่ายทั้งหมดของแปลง</span><span class="en">Upload Field Images</span>
+                        </h3>
+                        <p class="text-sm text-gray-500 mb-3">
+                            <span class="th">สามารถเลือกทีละหลายภาพได้</span>
+                            <span class="en">Multiple files can be selected at once</span>
+                        </p>
+                        <div class="inline-flex flex-wrap justify-center gap-2 text-xs text-gray-600 bg-gray-100 px-3 py-1.5 rounded-full mb-5">
+                            <span>
+                                <i class="fas fa-file-image text-green-600 mr-1"></i>
+                                <span class="th">ไฟล์ที่รองรับ:</span><span class="en">Allowed:</span>
+                                <b>{{ upload_settings.allowed_file_types | upper }}</b>
+                            </span>
+                            <span class="text-gray-300">|</span>
+                            <span>
+                                <i class="fas fa-weight-hanging text-blue-600 mr-1"></i>
+                                <span class="th">สูงสุด:</span><span class="en">Max:</span>
+                                <b>{{ upload_settings.max_file_size }} MB</b>
+                                <span class="th">/ไฟล์</span><span class="en">/file</span>
+                            </span>
+                        </div>
+
+                        <div class="max-w-xs mx-auto mb-4 bg-gray-50 p-4 rounded-xl border border-gray-100 shadow-inner group-hover:bg-white transition" onclick="event.stopPropagation();">
+                            <label for="thresholdInput" class="block text-sm font-bold text-gray-700 mb-2">
+                                <span class="th">เกณฑ์ความพร้อมเก็บเกี่ยว (%)</span>
+                                <span class="en">Readiness Threshold (%)</span>
+                            </label>
+                            <input type="number" id="thresholdInput" value="60" min="1" max="100" step="1"
+                                   class="border-2 border-gray-200 rounded-lg px-4 py-2 w-24 text-center text-lg font-bold text-green-600 focus:ring-green-500 focus:border-green-500 outline-none transition">
+                        </div>
+
+                        <button type="button" class="bg-green-600 text-white px-8 py-3 rounded-xl font-medium shadow-md group-hover:bg-green-700 transition">
+                            <span class="th">เลือกรูปภาพ</span><span class="en">Browse Files</span>
+                        </button>
+                    </div>
+
+                    <div id="loading" class="hidden py-8">
+                        <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-green-600 mx-auto mb-4"></div>
+                        <h3 class="text-lg font-bold text-gray-800 animate-pulse">
+                            <span class="th">AI กำลังวิเคราะห์ทั้งแปลง...</span><span class="en">AI is analyzing the field...</span>
+                        </h3>
+                        <p class="text-sm text-gray-500 mt-2">
+                            <span class="th">อาจใช้เวลาสักครู่ ขึ้นอยู่กับจำนวนภาพ</span><span class="en">Please wait. Processing time depends on image quantity.</span>
+                        </p>
+                    </div>
+                </div>
+                <div id="uploadError" class="hidden mt-3 mx-2 mb-2 p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm font-medium text-left"></div>
+            </div>
+
+            <div id="resultSection" class="hidden mt-12 text-left">
+
+                <div id="batchSummary" class="bg-gradient-to-br from-green-50 to-white rounded-3xl p-8 mb-10 border border-green-100 shadow-lg">
+                    <h3 class="text-2xl font-extrabold text-gray-800 mb-6 flex flex-wrap items-center gap-3">
+                        <i class="fas fa-chart-pie text-green-600"></i>
+                        <span class="th">สรุปผลรวมทั้งแปลง</span><span class="en">Overall Field Summary</span>
+                        <span class="text-sm font-normal text-gray-500 bg-white px-3 py-1 rounded-full border border-gray-200">
+                            <span class="th">วิเคราะห์จาก</span><span class="en">Analyzed</span>
+                            <span id="sumImgCount" class="font-bold text-gray-800">0</span>
+                            <span class="th">ภาพ</span><span class="en">images</span>
+                        </span>
+                    </h3>
+
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-6 text-center">
+                        <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-50">
+                            <div class="w-10 h-10 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-3"><i class="fas fa-seedling text-gray-500"></i></div>
+                            <p class="text-sm text-gray-500 font-bold mb-1"><span class="th">พบกะหล่ำปลีรวม</span><span class="en">Total Cabbages</span></p>
+                            <p class="text-4xl font-black text-gray-800"><span id="sumTotal">0</span></p>
+                        </div>
+                        <div class="bg-white p-6 rounded-2xl shadow-md border-b-4 border-green-500">
+                            <div class="w-10 h-10 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-3"><i class="fas fa-check text-green-600"></i></div>
+                            <p class="text-sm text-gray-500 font-bold mb-1"><span class="th">พร้อมเก็บเกี่ยว</span><span class="en">Ready to Harvest</span></p>
+                            <p class="text-4xl font-black text-green-600"><span id="sumReady">0</span></p>
+                        </div>
+                        <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-50">
+                            <div class="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-3"><i class="fas fa-percentage text-blue-600"></i></div>
+                            <p class="text-sm text-gray-500 font-bold mb-1"><span class="th">สัดส่วนที่พร้อม</span><span class="en">Ready Proportion</span></p>
+                            <p class="text-4xl font-black text-blue-600"><span id="sumPct">0</span>%</p>
+                        </div>
+                        <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-50">
+                            <div class="w-10 h-10 bg-purple-100 rounded-full flex items-center justify-center mx-auto mb-3"><i class="fas fa-calendar-alt text-purple-600"></i></div>
+                            <p class="text-sm text-gray-500 font-bold mb-1"><span class="th">อายุเฉลี่ยทั้งแปลง</span><span class="en">Average Age</span></p>
+                            <p class="text-4xl font-black text-purple-600">W<span id="sumAvgWeek">-</span></p>
+                        </div>
+                    </div>
+
+                    <div class="mt-8 text-center bg-white p-4 rounded-xl border border-gray-100 shadow-sm">
+                        <p id="sumVerdict" class="text-xl font-bold"></p>
+                    </div>
+
+                    {% if not user_email %}
+                    <p class="mt-4 text-center text-xs text-gray-500">
+                        <i class="fas fa-info-circle mr-1"></i>
+                        <span class="th">คุณกำลังใช้งานแบบผู้เยี่ยมชม ผลลัพธ์จะไม่ถูกบันทึก <a href="{{ url_for('login') }}" class="text-green-600 font-semibold underline">เข้าสู่ระบบ</a> เพื่อเก็บประวัติ</span>
+                        <span class="en">Guest mode: results are not saved. <a href="{{ url_for('login') }}" class="text-green-600 font-semibold underline">Sign in</a> to save history.</span>
+                    </p>
+                    {% endif %}
+                </div>
+
+                <div class="flex justify-between items-center mb-6 px-4">
+                    <h2 class="text-xl font-bold text-gray-800"><i class="fas fa-images text-gray-400"></i> <span class="th">รายละเอียดแยกตามภาพ</span><span class="en">Details by Image</span></h2>
+                    <button type="button" onclick="location.reload()" class="bg-gray-800 text-white px-4 py-2 rounded-lg hover:bg-gray-700 text-sm font-medium">
+                        <i class="fas fa-redo"></i> <span class="th">ประเมินแปลงใหม่</span><span class="en">New Assessment</span>
+                    </button>
+                </div>
+
+                <div id="resultsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+            </div>
+
+            {% if user_email and grouped_history %}
+            <div class="mt-16 text-left max-w-6xl mx-auto border-t border-gray-200 pt-10">
+                <div class="flex justify-between items-center mb-6 px-4">
+                    <h2 class="text-2xl font-extrabold text-gray-800 flex items-center gap-3">
+                        <i class="fas fa-history text-green-600"></i>
+                        <span class="th">ประวัติการประเมินของคุณ</span>
+                        <span class="en">Your Assessment History</span>
+                    </h2>
+                    <button type="button" onclick="deleteHistory('all')" class="text-xs bg-red-100 text-red-600 px-4 py-2 rounded-full hover:bg-red-200 font-bold transition">
+                        <i class="fas fa-trash-alt"></i> <span class="th">ล้างทั้งหมด</span><span class="en">Clear All</span>
+                    </button>
+                </div>
+
+                <div class="space-y-4 px-4 pb-10">
+                    {% for date, data in grouped_history.items() %}
+                    <details class="group bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden [&_summary::-webkit-details-marker]:hidden">
+                        <summary class="flex items-center justify-between p-5 cursor-pointer hover:bg-gray-50 transition">
+                            <div class="flex items-center gap-5">
+                                <div class="w-20 h-20 bg-gray-100 rounded-xl overflow-hidden border border-gray-200 flex-shrink-0">
+                                    {% if data.images[0].image_url %}
+                                        <img src="{{ data.images[0].image_url }}" class="w-full h-full object-cover" alt="history preview">
+                                    {% else %}
+                                        <div class="flex items-center justify-center h-full text-gray-300"><i class="fas fa-image text-xl"></i></div>
+                                    {% endif %}
+                                </div>
+                                <div>
+                                    <h3 class="text-lg font-bold text-gray-800 mb-1">
+                                        <i class="far fa-calendar-alt text-gray-400 mr-1"></i> {{ data.date }}
+                                    </h3>
+                                    <p class="text-sm text-gray-500">
+                                        <span class="th">ประเมินทั้งหมด <b>{{ data.total_count }}</b> ภาพ | พร้อมเก็บ <b>{{ data.ready_count }}</b> ภาพ</span>
+                                        <span class="en">Analyzed <b>{{ data.total_count }}</b> images | Ready <b>{{ data.ready_count }}</b> images</span>
+                                    </p>
+                                </div>
+                            </div>
+                            <div class="text-gray-400 group-open:rotate-180 transition-transform duration-300">
+                                <i class="fas fa-chevron-down text-xl"></i>
+                            </div>
+                        </summary>
+
+                        <div class="p-6 bg-gray-50 border-t border-gray-100">
+                            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                                {% for item in data.images %}
+                                <div class="bg-white p-4 rounded-xl border border-gray-200 flex items-center gap-4 hover:shadow-md transition group/item">
+                                    <div class="w-16 h-16 rounded-lg overflow-hidden flex-shrink-0 bg-gray-100 {% if item.image_url %}cursor-pointer js-preview-trigger{% endif %}"
+                                         {% if item.image_url %}data-img-src="{{ item.image_url }}" data-img-title="{{ item.display_name }}"{% endif %}>
+                                        {% if item.image_url %}
+                                            <img src="{{ item.image_url }}" class="w-full h-full object-cover hover:scale-110 transition" alt="{{ item.display_name }}">
+                                        {% else %}
+                                            <div class="flex items-center justify-center h-full text-gray-300"><i class="fas fa-image"></i></div>
+                                        {% endif %}
+                                    </div>
+                                    <div class="flex-1 min-w-0">
+                                        <p class="text-xs text-gray-400 mb-0.5 truncate" title="{{ item.display_name }}">{{ item.display_name }}</p>
+                                        <h4 class="font-bold text-gray-800 text-sm">Week {{ item.weeks_str }}</h4>
+                                        <span class="text-xs {{ 'text-green-600 bg-green-50 border border-green-200' if item.status == 'ready' else 'text-orange-500 bg-orange-50 border border-orange-200' }} px-2 py-0.5 rounded-full font-medium mt-1 inline-block">
+                                            <span class="th">{{ 'พร้อมเก็บเกี่ยว' if item.status == 'ready' else 'ยังไม่พร้อม' }}</span>
+                                            <span class="en">{{ 'Ready' if item.status == 'ready' else 'Wait' }}</span>
+                                        </span>
+                                    </div>
+                                    <button type="button" data-log-id="{{ item.id }}" class="js-delete-single w-8 h-8 rounded-full text-gray-300 hover:text-red-500 hover:bg-red-50 transition flex items-center justify-center opacity-0 group-hover/item:opacity-100" title="Delete">
+                                        <i class="fas fa-trash text-sm"></i>
+                                    </button>
+                                </div>
+                                {% endfor %}
+                            </div>
+                        </div>
+                    </details>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+
+            <div class="mt-16 grid md:grid-cols-2 gap-6 max-w-4xl mx-auto text-left pb-10 px-4">
+                <div class="bg-white/80 p-6 rounded-2xl shadow-sm border border-green-50">
+                    <h3 class="font-bold mb-2 flex items-center gap-2 text-gray-800"><i class="fas fa-bullhorn text-orange-500"></i> <span class="th">ประกาศ</span><span class="en">Announcement</span></h3>
+                    <p class="text-gray-600 text-sm whitespace-pre-line th">{{ announcement }}</p>
+                    <p class="text-gray-600 text-sm whitespace-pre-line en">{{ announcement_en or announcement }}</p>
+                </div>
+                <div class="bg-white/80 p-6 rounded-2xl shadow-sm border border-blue-50">
+                    <h3 class="font-bold mb-2 flex items-center gap-2 text-gray-800"><i class="fas fa-book text-blue-500"></i> <span class="th">คู่มือ</span><span class="en">Manual</span></h3>
+                    <p class="text-gray-600 text-sm whitespace-pre-line th">{{ manual }}</p>
+                    <p class="text-gray-600 text-sm whitespace-pre-line en">{{ manual_en or manual }}</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Image Preview Modal (supports both Signed URLs and Guest base64 data URIs) -->
+    <div id="imageModal" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4" onclick="closeImageModal()">
+        <div class="relative max-w-5xl max-h-[90vh] bg-white rounded-2xl overflow-hidden shadow-2xl" onclick="event.stopPropagation()">
+            <div class="flex items-center justify-between px-4 py-3 bg-gray-50 border-b border-gray-200">
+                <span id="modalTitle" class="text-sm font-semibold text-gray-700 truncate pr-4"></span>
+                <button type="button" onclick="closeImageModal()" class="w-8 h-8 rounded-full hover:bg-gray-200 text-gray-600 flex items-center justify-center">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div class="bg-black flex items-center justify-center max-h-[80vh] overflow-auto">
+                <img id="modalImage" src="" alt="preview" class="max-w-full max-h-[80vh] object-contain">
+            </div>
+        </div>
+    </div>
+
+<script>
+    const UPLOAD_CONFIG = {
+        maxFileSizeMB: {{ upload_settings.max_file_size | tojson }},
+        allowedExtensions: {{ upload_settings.allowed_extensions | tojson }},
+        allowedDisplay: {{ upload_settings.allowed_file_types | tojson }}
+    };
+
+    function getLang() {
+        return document.body.getAttribute('data-lang') || 'th';
+    }
+
+    function showError(msgTh, msgEn) {
+        const box = document.getElementById('uploadError');
+        box.textContent = getLang() === 'th' ? msgTh : msgEn;
+        box.classList.remove('hidden');
+    }
+
+    function clearError() {
+        const box = document.getElementById('uploadError');
+        box.textContent = '';
+        box.classList.add('hidden');
+    }
+
+    function openImageModal(src, title) {
+        if (!src) return;
+        document.getElementById('modalImage').src = src;
+        document.getElementById('modalTitle').textContent = title || '';
+        document.getElementById('imageModal').classList.remove('hidden');
+    }
+
+    function closeImageModal() {
+        document.getElementById('imageModal').classList.add('hidden');
+        document.getElementById('modalImage').src = '';
+    }
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') closeImageModal();
+    });
+
+    // --- Language Dropdown Logic ---
+    function toggleLangMenu() {
+        document.getElementById('langDropdown').classList.toggle('hidden');
+    }
+
+    function setLanguage(lang) {
+        const safeLang = lang === 'en' ? 'en' : 'th';
+        localStorage.setItem('cabbageLang', safeLang);
+        document.body.setAttribute('data-lang', safeLang);
+        document.getElementById('currentFlag').innerText = safeLang === 'th' ? 'TH' : 'EN';
+        document.getElementById('langDropdown').classList.add('hidden');
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        const savedLang = localStorage.getItem('cabbageLang') || 'th';
+        setLanguage(savedLang);
+
+        document.querySelectorAll('.js-preview-trigger').forEach((el) => {
+            el.addEventListener('click', () => {
+                openImageModal(el.dataset.imgSrc, el.dataset.imgTitle);
+            });
+        });
+
+        document.querySelectorAll('.js-delete-single').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                deleteHistory('single', btn.dataset.logId);
+            });
+        });
+    });
+
+    document.addEventListener('click', (e) => {
+        const langBtn = e.target.closest('button[onclick="toggleLangMenu()"]');
+        const langDrop = e.target.closest('#langDropdown');
+        if (!langBtn && !langDrop && document.getElementById('langDropdown')) {
+            document.getElementById('langDropdown').classList.add('hidden');
+        }
+
+        if (!e.target.closest('button[onclick="toggleProfileMenu()"]') && !e.target.closest('#profileDropdown')) {
+            const profileDropdown = document.getElementById('profileDropdown');
+            if (profileDropdown) profileDropdown.classList.add('hidden');
+        }
+    });
+
+    function toggleProfileMenu() {
+        document.getElementById('profileDropdown').classList.toggle('hidden');
+    }
+
+    async function deleteHistory(mode, id = null) {
+        const isTh = getLang() === 'th';
+        const msgAll = isTh ? "คุณต้องการลบประวัติทั้งหมดใช่หรือไม่?" : "Are you sure you want to delete all logs?";
+        const msgSingle = isTh ? "ต้องการลบรายการนี้?" : "Delete this item?";
+        if (!confirm(mode === 'all' ? msgAll : msgSingle)) return;
+
+        const formData = new FormData();
+        formData.append('mode', mode);
+        if (id) formData.append('id', id);
+
+        try {
+            const res = await fetch('/delete-history', { method: 'POST', body: formData });
+            const data = await res.json();
+            if (res.ok && data.success) {
+                location.reload();
+            } else {
+                alert((isTh ? 'เกิดข้อผิดพลาด: ' : 'Error: ') + (data.error || res.statusText));
+            }
+        } catch (e) {
+            alert(isTh ? 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้' : 'Connection Error');
+        }
+    }
+
+    // --- Upload Logic ---
+    const dropZone = document.getElementById('dropZone');
+    const fileInput = document.getElementById('fileInput');
+    const loading = document.getElementById('loading');
+    const uploadText = document.getElementById('uploadText');
+    const resultSection = document.getElementById('resultSection');
+    const resultsGrid = document.getElementById('resultsGrid');
+
+    dropZone.addEventListener('click', () => fileInput.click());
+
+    // Support drag and drop
+    ['dragenter', 'dragover'].forEach((evt) => {
+        dropZone.addEventListener(evt, (e) => {
+            e.preventDefault();
+            dropZone.classList.add('border-green-500', 'bg-green-50/50');
+        });
+    });
+    ['dragleave', 'drop'].forEach((evt) => {
+        dropZone.addEventListener(evt, (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('border-green-500', 'bg-green-50/50');
+        });
+    });
+    dropZone.addEventListener('drop', (e) => {
+        if (e.dataTransfer && e.dataTransfer.files.length > 0) {
+            fileInput.files = e.dataTransfer.files;
+            fileInput.dispatchEvent(new Event('change'));
+        }
+    });
+
+    function buildResultCard(item) {
+        const card = document.createElement('div');
+        card.className = "bg-white rounded-2xl shadow-lg overflow-hidden border border-gray-100 hover:shadow-xl transition group";
+
+        const imgWrapper = document.createElement('div');
+        imgWrapper.className = "relative aspect-video bg-gray-100 cursor-pointer overflow-hidden";
+        imgWrapper.addEventListener('click', () => openImageModal(item.image_url, item.filename));
+
+        const img = document.createElement('img');
+        img.src = item.image_url;
+        img.alt = item.filename || 'result';
+        img.className = "w-full h-full object-cover group-hover:scale-105 transition duration-500";
+        imgWrapper.appendChild(img);
+
+        const badge = document.createElement('div');
+        const bgBadge = item.status === 'ready' ? 'bg-green-100 text-green-800' : 'bg-orange-100 text-orange-800';
+        badge.className = `absolute top-2 right-2 ${bgBadge} text-xs font-bold px-2 py-1 rounded-lg shadow-sm`;
+        const bTh = document.createElement('span');
+        bTh.className = 'th';
+        bTh.textContent = item.label_th;
+        const bEn = document.createElement('span');
+        bEn.className = 'en';
+        bEn.textContent = item.label_en;
+        badge.appendChild(bTh);
+        badge.appendChild(bEn);
+        imgWrapper.appendChild(badge);
+
+        const body = document.createElement('div');
+        body.className = "p-5";
+
+        const topRow = document.createElement('div');
+        topRow.className = "flex items-start justify-between mb-2 gap-2";
+
+        const meta = document.createElement('div');
+        meta.className = "min-w-0";
+        const fname = document.createElement('p');
+        fname.className = "text-xs text-gray-400 mb-1 truncate";
+        fname.textContent = item.filename || '';
+        fname.title = item.filename || '';
+        const wk = document.createElement('h3');
+        wk.className = "text-lg font-bold text-gray-800";
+        wk.textContent = `Week ${item.weeks}`;
+        meta.appendChild(fname);
+        meta.appendChild(wk);
+
+        const iconWrap = document.createElement('div');
+        iconWrap.className = `${item.status === 'ready' ? 'text-green-600' : 'text-orange-500'} text-2xl flex-shrink-0`;
+        const iconEl = document.createElement('i');
+        iconEl.className = item.icon || 'fas fa-question-circle';
+        iconWrap.appendChild(iconEl);
+
+        topRow.appendChild(meta);
+        topRow.appendChild(iconWrap);
+
+        const desc = document.createElement('p');
+        desc.className = "text-sm text-gray-600 font-medium";
+        const dTh = document.createElement('span');
+        dTh.className = 'th';
+        dTh.textContent = item.desc_th;
+        const dEn = document.createElement('span');
+        dEn.className = 'en';
+        dEn.textContent = item.desc_en;
+        desc.appendChild(dTh);
+        desc.appendChild(dEn);
+
+        body.appendChild(topRow);
+        body.appendChild(desc);
+
+        card.appendChild(imgWrapper);
+        card.appendChild(body);
+        return card;
+    }
+
+    fileInput.addEventListener('change', async (e) => {
+        clearError();
+        const files = e.target.files;
+        if (!files || files.length === 0) return;
+
+        // 1. Validate readiness threshold (1..100 integer)
+        const thresholdRaw = document.getElementById('thresholdInput').value.trim();
+        const userThreshold = Number(thresholdRaw);
+        if (thresholdRaw === "" || !Number.isInteger(userThreshold) || userThreshold < 1 || userThreshold > 100) {
+            showError(
+                "กรุณากรอกเกณฑ์ความพร้อมเป็นจำนวนเต็มระหว่าง 1 ถึง 100",
+                "Please enter a whole number threshold between 1 and 100."
+            );
+            e.target.value = "";
+            return;
+        }
+
+        // 2. Validate each file against admin-configured type & size limits
+        const maxBytes = UPLOAD_CONFIG.maxFileSizeMB * 1024 * 1024;
+        const allowedSet = new Set(UPLOAD_CONFIG.allowedExtensions.map((x) => x.toLowerCase()));
+
+        for (let i = 0; i < files.length; i++) {
+            const file = files[i];
+            const dotIdx = file.name.lastIndexOf('.');
+            const ext = dotIdx >= 0 ? file.name.slice(dotIdx + 1).toLowerCase() : '';
+
+            if (!ext || !allowedSet.has(ext)) {
+                showError(
+                    `ไฟล์ "${file.name}" ไม่รองรับ (รองรับเฉพาะ: ${UPLOAD_CONFIG.allowedDisplay.toUpperCase()})`,
+                    `File "${file.name}" is not allowed (allowed: ${UPLOAD_CONFIG.allowedDisplay.toUpperCase()}).`
+                );
+                e.target.value = "";
+                return;
+            }
+            if (file.size === 0) {
+                showError(`ไฟล์ "${file.name}" ว่างเปล่า`, `File "${file.name}" is empty.`);
+                e.target.value = "";
+                return;
+            }
+            if (file.size > maxBytes) {
+                const sizeMb = (file.size / (1024 * 1024)).toFixed(1);
+                showError(
+                    `ไฟล์ "${file.name}" มีขนาดเกินกำหนด ${UPLOAD_CONFIG.maxFileSizeMB} MB (${sizeMb} MB)`,
+                    `File "${file.name}" exceeds the ${UPLOAD_CONFIG.maxFileSizeMB} MB limit (${sizeMb} MB).`
+                );
+                e.target.value = "";
+                return;
+            }
+        }
+
+        uploadText.classList.add('hidden');
+        loading.classList.remove('hidden');
+        resultSection.classList.add('hidden');
+        resultsGrid.innerHTML = '';
+
+        const formData = new FormData();
+        for (let i = 0; i < files.length; i++) formData.append('file', files[i]);
+        formData.append('threshold', String(userThreshold));
+
+        try {
+            const response = await fetch('/analyze', { method: 'POST', body: formData });
+            let data = {};
+            try {
+                data = await response.json();
+            } catch (_parseErr) {
+                data = {};
+            }
+
+            loading.classList.add('hidden');
+            uploadText.classList.remove('hidden');
+
+            if (!response.ok || !data.summary) {
+                showError(
+                    data.error_th || data.error || "เกิดข้อผิดพลาดในการวิเคราะห์ภาพ",
+                    data.error_en || data.error || "An error occurred while analyzing images."
+                );
+                e.target.value = "";
+                return;
+            }
+
+            resultSection.classList.remove('hidden');
+
+            document.getElementById('sumImgCount').textContent = data.summary.total_images;
+            document.getElementById('sumTotal').textContent = data.summary.grand_total_heads;
+            document.getElementById('sumReady').textContent = data.summary.grand_total_ready;
+            document.getElementById('sumPct').textContent = data.summary.overall_percentage;
+            document.getElementById('sumAvgWeek').textContent = data.summary.overall_avg_week;
+
+            const verdictEl = document.getElementById('sumVerdict');
+            verdictEl.className = data.summary.grand_total_heads === 0
+                ? "text-xl font-bold text-gray-600"
+                : (data.summary.overall_percentage >= userThreshold ? "text-xl font-bold text-green-600" : "text-xl font-bold text-orange-500");
+            verdictEl.innerHTML = '';
+            const vTh = document.createElement('span');
+            vTh.className = 'th';
+            vTh.textContent = data.summary.recommendation_th;
+            const vEn = document.createElement('span');
+            vEn.className = 'en';
+            vEn.textContent = data.summary.recommendation_en;
+            verdictEl.appendChild(vTh);
+            verdictEl.appendChild(vEn);
+
+            data.details.forEach((item) => {
+                resultsGrid.appendChild(buildResultCard(item));
+            });
+
+            e.target.value = "";
+            setTimeout(() => resultSection.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100);
+        } catch (error) {
+            console.error(error);
+            loading.classList.add('hidden');
+            uploadText.classList.remove('hidden');
+            showError(
+                'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้ กรุณาลองใหม่อีกครั้ง',
+                'Connection error. Please try again.'
+            );
+            e.target.value = "";
+        }
+    });
+</script>
+</body>
+</html>
