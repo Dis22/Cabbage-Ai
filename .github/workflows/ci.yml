@@ -1,0 +1,49 @@
+name: CI Smoke Test
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+jobs:
+  smoke-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install runtime dependencies
+        run: |
+          pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Compile and smoke-test Flask + ONNX inference
+        env:
+          SECRET_KEY: ci-test-secret-not-for-prod
+          SESSION_COOKIE_SECURE: "false"
+        run: |
+          python -m py_compile app.py
+          python - << 'EOF'
+          import os
+          import numpy as np
+          import app as cabbage_app
+
+          assert cabbage_app.model is not None, "ONNX model failed to load!"
+          dummy_img = np.zeros((720, 1280, 3), dtype=np.uint8)
+          dets = cabbage_app.model.detect(dummy_img, conf_threshold=0.25)
+          assert isinstance(dets, list), f"Expected list of detections, got {type(dets)}"
+          print("ONNX dummy inference OK, detections:", len(dets))
+
+          client = cabbage_app.app.test_client()
+          resp = client.get("/health")
+          assert resp.status_code == 200, f"Unexpected /health status: {resp.status_code}"
+          payload = resp.get_json()
+          print("/health payload:", payload)
+          assert payload["status"] == "ok" and payload["model_loaded"] is True
+          EOF

@@ -1,0 +1,41 @@
+services:
+  - type: web
+    name: cabbage-ai
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    autoDeploy: true
+    healthCheckPath: /health
+    envVars:
+      - key: SECRET_KEY
+        generateValue: true
+      - key: SESSION_COOKIE_SECURE
+        value: "true"
+      - key: SESSION_COOKIE_SAMESITE
+        value: Lax
+      - key: DATABASE_URL
+        sync: false
+      - key: SUPABASE_URL
+        value: https://mnsoipvanxidehuxqmsk.supabase.co
+      - key: SUPABASE_SECRET_KEY
+        sync: false
+      - key: SUPABASE_STORAGE_BUCKET
+        value: cabbage-uploads
+      - key: SIGNED_URL_EXPIRES_IN
+        value: "3600"
+      - key: ADMIN_EMAIL
+        value: admin01@gmail.com
+      - key: ADMIN_INITIAL_PASSWORD
+        sync: false
+      - key: MAX_REQUEST_SIZE_MB
+        value: "50"
+      - key: MAX_IMAGE_SIDE
+        value: "1920"
+      - key: ORT_THREADS
+        value: "1"
+      - key: YOLO_CONF
+        value: "0.25"
+      - key: LOG_LEVEL
+        value: INFO

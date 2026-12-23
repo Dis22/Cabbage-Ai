@@ -12,12 +12,12 @@ from contextlib import contextmanager
 
 import cv2
 import numpy as np
+import onnxruntime as ort
 import psycopg2
 import requests
 from flask import Flask, flash, jsonify, redirect, render_template, request, session, url_for
 from PIL import Image, ImageOps, UnidentifiedImageError
 from psycopg2.extras import RealDictCursor
-from ultralytics import YOLO
 from werkzeug.exceptions import RequestEntityTooLarge
 from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.security import check_password_hash, generate_password_hash
@@ -90,7 +90,9 @@ ADMIN_EMAIL = os.environ.get("ADMIN_EMAIL", "admin01@gmail.com").strip().lower()
 ADMIN_INITIAL_PASSWORD = os.environ.get("ADMIN_INITIAL_PASSWORD", "").strip()
 
 YOLO_CONF = float(os.environ.get("YOLO_CONF", "0.25"))
-MODEL_PATH = os.environ.get("MODEL_PATH", os.path.join(BASE_DIR, "best.pt"))
+YOLO_IOU = float(os.environ.get("YOLO_IOU", "0.45"))
+MAX_IMAGE_SIDE = _env_int("MAX_IMAGE_SIDE", 1920, minimum=640, maximum=4096)
+MODEL_PATH = os.environ.get("MODEL_PATH", os.path.join(BASE_DIR, "best.onnx"))
 
 # Defaults & validation constants
 DEFAULT_MAX_FILE_SIZE_MB = 10
@@ -248,15 +250,125 @@ def init_and_fix_db():
 init_and_fix_db()
 
 # ======================================================
-# Load AI Model
+# Load AI Model (ONNX Runtime — lightweight CPU inference)
 # ======================================================
-logger.info("Loading AI Model from %s ...", MODEL_PATH)
+class YoloOnnxDetector:
+    """Lightweight YOLOv8 ONNX Runtime detector (no PyTorch/Ultralytics required at runtime)."""
+
+    def __init__(self, model_path: str, imgsz: int = 640, iou_threshold: float = 0.45):
+        sess_opts = ort.SessionOptions()
+        sess_opts.intra_op_num_threads = _env_int("ORT_THREADS", 1, minimum=1, maximum=8)
+        sess_opts.inter_op_num_threads = 1
+        sess_opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
+
+        self.session = ort.InferenceSession(
+            model_path,
+            sess_options=sess_opts,
+            providers=["CPUExecutionProvider"],
+        )
+        inp = self.session.get_inputs()[0]
+        self.input_name = inp.name
+        self.output_name = self.session.get_outputs()[0].name
+        if len(inp.shape) == 4 and isinstance(inp.shape[2], int) and isinstance(inp.shape[3], int):
+            self.input_h = inp.shape[2]
+            self.input_w = inp.shape[3]
+        else:
+            self.input_h = imgsz
+            self.input_w = imgsz
+        self.iou_threshold = iou_threshold
+
+    def _letterbox(self, img_bgr: np.ndarray):
+        h, w = img_bgr.shape[:2]
+        r = min(self.input_h / h, self.input_w / w)
+        new_unpad = (int(round(w * r)), int(round(h * r)))
+        dw = (self.input_w - new_unpad[0]) / 2.0
+        dh = (self.input_h - new_unpad[1]) / 2.0
+
+        if (w, h) != new_unpad:
+            resized = cv2.resize(img_bgr, new_unpad, interpolation=cv2.INTER_LINEAR)
+        else:
+            resized = img_bgr
+
+        top = int(round(dh - 0.1))
+        bottom = int(round(dh + 0.1))
+        left = int(round(dw - 0.1))
+        right = int(round(dw + 0.1))
+        padded = cv2.copyMakeBorder(
+            resized, top, bottom, left, right, cv2.BORDER_CONSTANT, value=(114, 114, 114)
+        )
+        return padded, r, left, top
+
+    def detect(self, img_bgr: np.ndarray, conf_threshold: float = 0.25) -> list[dict]:
+        orig_h, orig_w = img_bgr.shape[:2]
+        padded, ratio, pad_x, pad_y = self._letterbox(img_bgr)
+
+        rgb = cv2.cvtColor(padded, cv2.COLOR_BGR2RGB)
+        blob = np.transpose(rgb, (2, 0, 1)).astype(np.float32) / 255.0
+        blob = np.expand_dims(blob, axis=0)
+
+        output = self.session.run([self.output_name], {self.input_name: blob})[0]
+        preds = np.squeeze(output, axis=0)
+        if preds.ndim != 2:
+            raise ValueError(f"Unexpected ONNX output shape: {output.shape}")
+        if preds.shape[0] < preds.shape[1]:
+            preds = preds.T
+        if preds.shape[1] <= 4:
+            return []
+
+        boxes_xywh = preds[:, :4]
+        class_scores = preds[:, 4:]
+        class_ids = np.argmax(class_scores, axis=1)
+        confidences = class_scores[np.arange(class_scores.shape[0]), class_ids]
+
+        keep_mask = confidences >= conf_threshold
+        if not np.any(keep_mask):
+            return []
+
+        boxes_xywh = boxes_xywh[keep_mask]
+        confidences = confidences[keep_mask]
+        class_ids = class_ids[keep_mask]
+
+        cx, cy, bw, bh = boxes_xywh[:, 0], boxes_xywh[:, 1], boxes_xywh[:, 2], boxes_xywh[:, 3]
+        x1 = np.clip((cx - bw / 2.0 - pad_x) / ratio, 0, orig_w)
+        y1 = np.clip((cy - bh / 2.0 - pad_y) / ratio, 0, orig_h)
+        x2 = np.clip((cx + bw / 2.0 - pad_x) / ratio, 0, orig_w)
+        y2 = np.clip((cy + bh / 2.0 - pad_y) / ratio, 0, orig_h)
+
+        # Class-aware NMS matching Ultralytics default (agnostic_nms=False)
+        max_dim = max(orig_w, orig_h) + 1.0
+        offsets = class_ids.astype(np.float32) * max_dim
+        nms_boxes = np.stack(
+            [x1 + offsets, y1 + offsets, np.maximum(0.0, x2 - x1), np.maximum(0.0, y2 - y1)],
+            axis=1,
+        ).tolist()
+        indices = cv2.dnn.NMSBoxes(
+            nms_boxes,
+            confidences.astype(float).tolist(),
+            score_threshold=float(conf_threshold),
+            nms_threshold=float(self.iou_threshold),
+        )
+        if len(indices) == 0:
+            return []
+
+        detections = []
+        for idx in np.array(indices).flatten():
+            detections.append(
+                {
+                    "cls_id": int(class_ids[idx]),
+                    "conf": float(confidences[idx]),
+                    "xyxy": (int(round(x1[idx])), int(round(y1[idx])), int(round(x2[idx])), int(round(y2[idx]))),
+                }
+            )
+        return detections
+
+
+logger.info("Loading ONNX AI Model from %s ...", MODEL_PATH)
 model = None
 model_lock = threading.Lock()
 try:
     if os.path.exists(MODEL_PATH):
-        model = YOLO(MODEL_PATH)
-        logger.info("Model loaded successfully.")
+        model = YoloOnnxDetector(MODEL_PATH, iou_threshold=YOLO_IOU)
+        logger.info("ONNX model loaded successfully (%dx%d).", model.input_w, model.input_h)
     else:
         logger.warning("Model file not found at %s", MODEL_PATH)
 except Exception as e:
@@ -487,6 +599,9 @@ def decode_and_verify_image(file_bytes: bytes, ext: str):
                 return None, f"ชนิดไฟล์จริง ({img_format or 'unknown'}) ไม่ตรงกับนามสกุล .{ext}"
             pil_img = ImageOps.exif_transpose(pil_img)
             rgb_img = pil_img.convert("RGB")
+            # Cap giant dimensions to stay safely within Render Free 512 MB RAM
+            if max(rgb_img.size) > MAX_IMAGE_SIDE:
+                rgb_img.thumbnail((MAX_IMAGE_SIDE, MAX_IMAGE_SIDE), Image.Resampling.LANCZOS)
             bgr_img = cv2.cvtColor(np.array(rgb_img), cv2.COLOR_RGB2BGR)
             return bgr_img, None
     except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError):
@@ -975,39 +1090,38 @@ def analyze():
         final_label_th, final_label_en = "ตรวจไม่พบ", "Not Found"
         final_desc_th, final_desc_en = "ไม่พบหัวกะหล่ำปลี", "No cabbage found"
         avg_weeks = 0
-        img_plotted = img.copy()
+        img_plotted = img
 
         try:
             with model_lock:
-                results = model(img, conf=YOLO_CONF, verbose=False)
+                detections = model.detect(img, conf_threshold=YOLO_CONF)
 
             detected_weeks = []
             count_ready, count_not_ready = 0, 0
 
-            for result in results:
-                for box in result.boxes:
-                    cls_id = int(box.cls[0])
-                    display_name_cls = DISPLAY_MAPPING.get(cls_id, "Unknown")
-                    numeric_val = NUMERIC_VAL_MAPPING.get(cls_id, 0)
+            for det in detections:
+                cls_id = det["cls_id"]
+                display_name_cls = DISPLAY_MAPPING.get(cls_id, "Unknown")
+                numeric_val = NUMERIC_VAL_MAPPING.get(cls_id, 0)
 
-                    detected_weeks.append(numeric_val)
-                    x1, y1, x2, y2 = map(int, box.xyxy[0])
+                detected_weeks.append(numeric_val)
+                x1, y1, x2, y2 = det["xyxy"]
 
-                    if cls_id == 4:
-                        count_ready += 1
-                        color = (0, 255, 0)
-                        label = f"Ready: {display_name_cls}"
-                    else:
-                        count_not_ready += 1
-                        color = (0, 0, 255)
-                        label = f"Wait: {display_name_cls}"
+                if cls_id == 4:
+                    count_ready += 1
+                    color = (0, 255, 0)
+                    label = f"Ready: {display_name_cls}"
+                else:
+                    count_not_ready += 1
+                    color = (0, 0, 255)
+                    label = f"Wait: {display_name_cls}"
 
-                    cv2.rectangle(img_plotted, (x1, y1), (x2, y2), color, 2)
-                    (w, h), _ = cv2.getTextSize(label, cv2.FONT_HERSHEY_SIMPLEX, 0.6, 1)
-                    text_top = max(0, y1 - 25)
-                    text_bottom = max(25, y1)
-                    cv2.rectangle(img_plotted, (x1, text_top), (x1 + w, text_bottom), color, -1)
-                    cv2.putText(img_plotted, label, (x1, text_bottom - 5), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 0), 2)
+                cv2.rectangle(img_plotted, (x1, y1), (x2, y2), color, 2)
+                (w, h), _ = cv2.getTextSize(label, cv2.FONT_HERSHEY_SIMPLEX, 0.6, 1)
+                text_top = max(0, y1 - 25)
+                text_bottom = max(25, y1)
+                cv2.rectangle(img_plotted, (x1, text_top), (x1 + w, text_bottom), color, -1)
+                cv2.putText(img_plotted, label, (x1, text_bottom - 5), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 0), 2)
 
             total_detected = len(detected_weeks)
             if total_detected > 0:
