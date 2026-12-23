@@ -8,8 +8,9 @@ venv
 .venv
 static/uploads/*
 *.log
-DEPLOY_ORACLE.md
+docs
 README.md
+LICENSE
 render-build.sh
 .vscode
 .idea

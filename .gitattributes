@@ -20,10 +20,9 @@
 *.pb filter=lfs diff=lfs merge=lfs -text
 *.pickle filter=lfs diff=lfs merge=lfs -text
 *.pkl filter=lfs diff=lfs merge=lfs -text
-# Keep shell scripts and Docker/Caddy configs on LF line endings for Linux servers
+# Keep shell scripts and Docker configs on LF line endings for Linux servers
 *.sh text eol=lf
 Dockerfile text eol=lf
-Caddyfile text eol=lf
 
 # Note: *.pt is intentionally NOT tracked by Git LFS because best.pt is only ~6.2 MB
 # (well under GitHub's 100 MB limit), so CI / deploy targets can clone it directly without git-lfs.
